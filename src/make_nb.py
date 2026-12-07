@@ -50,7 +50,7 @@ Hastalar acil servise gelir → **1 triyaj hemşiresi** (FCFS kuyruk) → **6 te
 * **Kuyruk disiplini:** Her iki kuyruk da FCFS. Şiddet sadece **tedavi süresini** etkiler, öncelik vermez (metinde öncelikli kuyruk yok).
 * **Simülasyon türü: terminating (sonlanan).** Servis boş ve hasta yok durumunda başlar, **480 dk (8 saatlik vardiya)** sonra durur. Neden: verilen parametrelerle sistem kararlı hale gelmez (aşağıya bakın), bu yüzden "steady-state" ortalaması anlamsızdır; horizon `Params.horizon` ile değiştirilebilir.
 * **Normal dağılım** negatif değer üretebilir; süreyi en az 0.5 dk'ya kırpıyoruz (N(15,3) için P(<0) ≈ 3·10⁻⁷, etkisi ihmal edilebilir).
-* **"30 dakikadan fazla bekleyen hasta %'si":** Hastanın **toplam kuyruk beklemesi** (triyaj kuyruğu + oda bekleme kuyruğu) > 30 dk. Simülasyon bittiğinde hâlâ bekleyen hastalar için o ana kadarki bekleme süresi 30 dk'yı geçtiyse "evet" sayılır (sağdan kesilmiş/censored veri hatasını önler).
+* **"30 dakikadan fazla bekleyen hasta %'si":** Hastanın **toplam kuyruk beklemesi** (triyaj kuyruğu + oda bekleme kuyruğu) > 30 dk. Simülasyon bittiğinde hâlâ bekleyen hastalar için o ana kadarki bekleme süresi 30 dk'yı geçtiyse "evet" sayılır (sağdan kesilmiş/censored veri hatasını önler). Spesifikasyonun farklı okunuşları için aynı yüzde **her kuyruk için ayrı ayrı** (sadece triyaj kuyruğu, sadece oda kuyruğu) da raporlanır.
 * **Ortalama gecikme (delay)** = hizmete *başlayan* hastaların kuyruk bekleme ortalaması. **Time-average Q(t), L(t)** ise tüm horizon üzerinden integral alınarak hesaplanır.
 * **Ortalama sistemde kalma süresi** = horizon içinde taburcu olan (sistemi terk eden) hastalar üzerinden.
 
@@ -275,12 +275,18 @@ def summarize(r: Run) -> dict:
     total_lb = tri_w + room_w
     determined = started_trt | (total_lb > 30)
     pct30 = 100.0 * np.mean(total_lb[determined] > 30) if determined.any() else np.nan
+    # the same percentage for each queue separately (alternative reading of the spec)
+    det_tri = started_tri.to_numpy() | (tri_w > 30)
+    pct30_tri = 100.0 * np.mean(tri_w[det_tri] > 30) if det_tri.any() else np.nan
+    triaged = df["tri_end"].notna().to_numpy()
+    det_room = triaged & (started_trt.to_numpy() | (room_w > 30))
+    pct30_room = 100.0 * np.mean(room_w[det_room] > 30) if det_room.any() else np.nan
 
     return dict(
         avg_triage_delay=tri_delay.mean() if len(tri_delay) else np.nan,
         avg_room_delay=room_delay.mean() if len(room_delay) else np.nan,
         avg_time_in_system=tis.mean() if len(tis) else np.nan,
-        pct_wait_gt30=pct30,
+        pct_wait_gt30=pct30, pct_tri_gt30=pct30_tri, pct_room_gt30=pct30_room,
         Lq_triage=r.q_tri.time_average(T), Lq_room=r.q_room.time_average(T), L_system=r.n_sys.time_average(T),
         util_nurse=r.b_tri.time_average(T), util_rooms=r.b_room.time_average(T) / p.n_rooms,
         max_Qn=r.q_tri.maximum(), max_Qr=r.q_room.maximum(),
@@ -313,6 +319,8 @@ labels = {
  "avg_room_delay": "Average delay in room (holding) queue (min)",
  "avg_time_in_system": "Average time in system (min, departed patients)",
  "pct_wait_gt30": "% patients waiting > 30 min (total queue wait)",
+ "pct_tri_gt30": "% patients waiting > 30 min in triage queue",
+ "pct_room_gt30": "% patients waiting > 30 min in room queue",
  "Lq_triage": "Time-average number in triage queue",
  "Lq_room": "Time-average number in room queue",
  "L_system": "Time-average number in system",
@@ -441,7 +449,7 @@ display(ci_table(reps))
 
 print("\nBaseline (6 rooms, mean interarrival 3 min) – all outputs, mean ± 95% half-width over n* replications:")
 out = []
-for c in ["avg_triage_delay", "avg_room_delay", "avg_time_in_system", "pct_wait_gt30", "Lq_triage", "Lq_room",
+for c in ["avg_triage_delay", "avg_room_delay", "avg_time_in_system", "pct_wait_gt30", "pct_tri_gt30", "pct_room_gt30", "Lq_triage", "Lq_room",
           "L_system", "util_nurse", "util_rooms", "n_arrived", "n_departed", "n_in_system_end"]:
     m, h = mean_ci(reps[c]); out.append((labels[c], round(m, 3), round(h, 3)))
 display(pd.DataFrame(out, columns=["metric", "mean", "± half-width"]).set_index("metric"))
