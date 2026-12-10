@@ -15,6 +15,8 @@ md(r'''
 # SENG 331 – ER Simulation **v2 (Interactive & Extended)**
 Emergency Room with Triage and Limited Beds · SimPy
 
+**Grup / Group:** Yusuf Buğra Yaman (260201312), Zeynep Sude Develi (230204049), Ahmet Talha Akyol (230201006)
+
 > Bu notebook, teslim edilen **`ER_Triage_Simulation.ipynb` (orijinal / baseline)** dosyasını **değiştirmez**; onun üstüne geliştirilmiş ayrı bir sürümdür.
 > *This is a separate extension; the original notebook stays as the course baseline.*
 

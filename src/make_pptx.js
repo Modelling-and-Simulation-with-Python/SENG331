@@ -41,7 +41,7 @@ let s = pres.addSlide({ masterName: "COVER" });
 s.addText("SENG 331 · Discrete-Event Simulation · Term Project", { x: 0.9, y: 1.2, w: 11.5, h: 0.4, fontSize: 14, bold: true, color: C.accent4, margin: 0, isTextBox: true });
 s.addText("Emergency room with triage and limited beds", { x: 0.9, y: 1.9, w: 11.0, h: 2.6, fontSize: 54, bold: true, fontFace: "Cambria", color: C.background1, valign: "top", margin: 0, isTextBox: true });
 s.addText("Discrete-event simulation with SimPy — Project 1", { x: 0.9, y: 4.7, w: 11.0, h: 0.6, fontSize: 22, color: "C9C2B2", margin: 0, isTextBox: true });
-s.addText("[Member 1 – No] · [Member 2 – No] · [Member 3 – No]", { x: 0.9, y: 6.6, w: 11.0, h: 0.4, fontSize: 14, color: "C9C2B2", margin: 0, isTextBox: true });
+s.addText("Yusuf Buğra Yaman (260201312) · Zeynep Sude Develi (230204049) · Ahmet Talha Akyol (230201006)", { x: 0.9, y: 6.6, w: 11.0, h: 0.4, fontSize: 14, color: "C9C2B2", margin: 0, isTextBox: true });
 s.addNotes("Introduce the group and the project. Order: problem, event graph, model, results, extension, animation.\nGrubu ve projeyi tanıtın.");
 
 // ---- 2 problem
