@@ -14,7 +14,7 @@ md(r'''
 # SENG 331 – Term Project: Emergency Room with Triage and Limited Beds
 **Discrete-Event Simulation with SimPy** · Project 1
 
-**Grup / Group:** _[Üye 1 – No]_, _[Üye 2 – No]_, _[Üye 3 – No]_
+**Grup / Group:** Yusuf Buğra Yaman (260201312), Zeynep Sude Develi (230204049), Ahmet Talha Akyol (230201006)
 
 Bu notebook şunları içerir / This notebook contains:
 
