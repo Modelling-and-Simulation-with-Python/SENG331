@@ -12,6 +12,6 @@ Tüm sayılar 480 dk'lık (8 saat) boş-başlangıçlı vardiya, 331 replikasyon
 * **Varış hızı (6 → 3 dk):** En güçlü faktör. Triyaj gecikmesi 3.8 → 62.4 dk, sistemde kalma süresi ortalama +71 dk, "30 dk'dan fazla bekleyen" oranı ortalama +69 puan.
 * **Etkileşim:** Oda eklemenin faydası yüke bağlıdır. Ort. varış 6 dk iken 6 veya 8 oda yeterli (%30'dan fazla bekleyen ≤ %1), 4 oda yetersiz (≈ %32; odalarda ρ = 1). Ort. varış 3 dk iken 8 oda bile oda kuyruğunu eritir ama hastaların ≈ %79'u yine 30 dk'dan fazla bekler, çünkü darboğaz **triyaj hemşiresidir**.
 
-**Sonuç:** Spesifikasyondaki yük altında sistemi iyileştiren şey oda eklemekten önce **triyaj kapasitesini** (ikinci hemşire) artırmaktır. Bu spesifikasyonun dışında olduğu için denemedik, ancak `run_er` içindeki `nurse` kapasitesi tek satırda değiştirilerek eklenebilir.
+**Sonuç:** Spesifikasyondaki yük altında sistemi iyileştiren şey oda eklemekten önce **triyaj kapasitesini** (ikinci hemşire) artırmaktır. Bu baseline notebook spesifikasyona sadık kalır; ikinci hemşire ile yatak/doktor ayrımının etkisi ek **`ER_Triage_Simulation_v2_interactive.ipynb`** notebook'unda ayrıca incelenmiştir.
 
 **Ödev gereksinimleri kontrol listesi:** Event graph ✔ · SimPy kodu ✔ · ortalama gecikme / sistemde kalma süresi / time-average Q ve N / kullanım ✔ · B(t) ve Q(t) grafikleri ✔ · çoklu replikasyon + CI ✔ · β için replikasyon sayısı ✔ · faktör analizi ✔ · animasyon (bonus) ✔

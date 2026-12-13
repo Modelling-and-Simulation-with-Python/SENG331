@@ -77,13 +77,14 @@ md(r'''
 * `Qr` = oda bekleme kuyruğundaki hasta sayısı, `Rf` = boş oda sayısı (`Bo = n_rooms − Rf` meşgul oda)
 * `N` = sistemdeki toplam hasta sayısı
 
-**Olaylar / Events:** `Run` (başlangıç), `Arrive`, `StartTriage`, `EndTriage`, `StartTreatment`, `EndTreatment` (+ `t = 480`'de simülasyon biter).
+**Olaylar / Events:** `Run` (başlangıç), `Arrive`, `StartTriage`, `EndTriage`, `StartTreatment`, `EndTreatment`, `End` (`t = 480`'de simülasyon sonu).
 
 **Kenarlar / Edges** (kenar etiketi = gecikme; kesikli çizgi = koşullu kenar, `[ ]` içinde koşul)
 
 | Kaynak → Hedef | Gecikme | Koşul |
 |---|---|---|
 | Run → Arrive | 0 | – |
+| Run → End | 480 | – (simülasyon sonu) |
 | Arrive → Arrive | Exp(3) | – (sonraki varış) |
 | Arrive → StartTriage | 0 | hemşire boş (`Bn = 0`) |
 | StartTriage → EndTriage | Tri(2,4,6) | – |
@@ -94,7 +95,7 @@ md(r'''
 ''')
 
 code(r'''
-import math
+import math, os
 import numpy as np, pandas as pd, simpy
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, FancyArrowPatch
@@ -103,10 +104,16 @@ from dataclasses import dataclass, replace
 
 plt.rcParams.update({"figure.dpi": 110, "axes.grid": True, "grid.alpha": .3})
 
-def draw_event_graph(path="event_graph.png"):
+def fig_path(name):
+    """Save into ../figures when running from notebooks/, otherwise current directory."""
+    d = os.path.join("..", "figures")
+    return os.path.join(d, name) if os.path.isdir(d) else name
+
+def draw_event_graph(path=None):
     """Draws the event graph of the ER model (matplotlib only, no Graphviz needed)."""
-    fig, ax = plt.subplots(figsize=(16, 6.6))
-    ax.set_xlim(-2.6, 17.6); ax.set_ylim(-4.6, 3.6); ax.axis("off"); ax.grid(False)
+    if path is None: path = fig_path("event_graph.png")
+    fig, ax = plt.subplots(figsize=(16, 7.0))
+    ax.set_xlim(-2.6, 17.6); ax.set_ylim(-5.0, 3.6); ax.axis("off"); ax.grid(False)
     X = dict(Run=-1.2, Arrive=2.2, StartTriage=5.7, EndTriage=9.2, StartTreatment=12.7, EndTreatment=16.2)
     label = dict(Run="Run", Arrive="Arrive", StartTriage="Start\nTriage", EndTriage="End\nTriage",
                  StartTreatment="Start\nTreatment", EndTreatment="End\nTreatment")
@@ -114,6 +121,12 @@ def draw_event_graph(path="event_graph.png"):
     for k, x in X.items():
         ax.add_patch(Circle((x, 0), R, fc="#e8f1fb", ec="#1f4e79", lw=1.8, zorder=3))
         ax.text(x, 0, label[k], ha="center", va="center", fontsize=9.5, weight="bold", zorder=4)
+    # End event node (terminating horizon)
+    ax.add_patch(Circle((X["Run"], -2.4), 0.68, fc="#fdecea", ec="#b3361b", lw=1.8, zorder=3))
+    ax.text(X["Run"], -2.4, "End", ha="center", va="center", fontsize=9.5, weight="bold", zorder=4)
+    ax.add_patch(FancyArrowPatch((X["Run"], -R), (X["Run"], -2.4 + 0.68), arrowstyle="-|>",
+                                 mutation_scale=16, lw=1.6, color="#222", zorder=2))
+    ax.text(X["Run"] + 0.18, -1.26, "480", ha="left", va="center", fontsize=9)
 
     def arrow(a, b, dashed=False, rad=0.0, ya=0, yb=0, shrinkA=0, shrinkB=0):
         xa = X[a] + (R if X[b] > X[a] else -R) if rad == 0 else X[a] + (-0.35 if X[b] < X[a] else 0.35)
@@ -155,10 +168,10 @@ def draw_event_graph(path="event_graph.png"):
     for k, (txt, y) in sc.items():
         ax.text(X[k], y, txt, ha="center", va="bottom" if y > 0 else "top", fontsize=8.3,
                 bbox=dict(boxstyle="round,pad=0.25", fc="#fff8e1", ec="#c9a227", lw=.8))
-    ax.text(-2.4, -3.5,
+    ax.text(-2.4, -3.7,
             "Solid arrow: unconditional edge · Dashed arrow: conditional edge [condition] · Edge label: delay\n"
             "Qn/Bn: triage queue length / nurse busy · Qr: room-queue length · Rf: free rooms · N: patients in system · "
-            "Simulation ends at t = 480 min.\n"
+            "End: terminates simulation at t = 480 min.\n"
             "Run initial state: Qn = Qr = N = 0, Bn = 0, Rf = n_rooms.",
             fontsize=9, va="top")
     ax.set_title("Event Graph – Emergency Room with Triage and Limited Beds", fontsize=13, weight="bold")
@@ -194,14 +207,27 @@ class Params:
     min_treat: float = 0.5                        # truncation of the normal draws
 
 class StepMonitor:
-    """Records a piecewise-constant state variable X(t) at every change."""
+    """Records a piecewise-constant state variable X(t) at every change (coalescing same-timestamp transitions)."""
     def __init__(self, env, init=0):
         self.env, self.t, self.v = env, [0.0], [init]
     def add(self, d):
-        self.t.append(self.env.now); self.v.append(self.v[-1] + d)
+        now = self.env.now
+        if self.t[-1] == now:
+            self.v[-1] += d
+        else:
+            self.t.append(now)
+            self.v.append(self.v[-1] + d)
     def time_average(self, T):
-        t = np.array(self.t + [T]); v = np.array(self.v, float)
+        t = np.array(self.t + [T], float); v = np.array(self.v, float)
         return float(np.sum(v * np.diff(t)) / T)
+    def cumulative_average(self, T, scale=1.0, n_grid=400):
+        t = np.array(self.t + [T], float); v = np.array(self.v, float) / scale
+        area = np.concatenate(([0.0], np.cumsum(v * np.diff(t))))
+        grid = np.union1d(t, np.linspace(0.0, T, n_grid))
+        a_grid = np.interp(grid, t, area)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            avg = np.where(grid > 0, a_grid / grid, v[0])
+        return grid, avg
     def maximum(self):
         return max(self.v)
 
@@ -333,18 +359,24 @@ pd.DataFrame({"value": {labels[k]: round(v, 3) for k, v in m1.items()}})
 ''')
 
 code(r'''
-def plot_run(r, fname="single_run_plots.png"):
+def plot_run(r, fname=None):
+    if fname is None: fname = fig_path("single_run_plots.png")
     T = r.p.horizon
     fig, axs = plt.subplots(3, 2, figsize=(14, 10))
-    def step(ax, mon, title, ylabel, color):
-        ax.step(mon.t + [T], mon.v + [mon.v[-1]], where="post", color=color, lw=1.4)
+    def step(ax, mon, title, ylabel, color, scale=1.0, avg_label="running time-avg"):
+        t_step = mon.t + [T]; v_step = [x / scale for x in mon.v] + [mon.v[-1] / scale]
+        ax.step(t_step, v_step, where="post", color=color, lw=1.4, label="instantaneous")
+        gt, ga = mon.cumulative_average(T, scale=scale)
+        ax.plot(gt, ga, color="#1f2a30", ls="--", lw=1.3, label=f"{avg_label} ({ga[-1]:.2f})")
         ax.set_title(title); ax.set_xlabel("time (min)"); ax.set_ylabel(ylabel); ax.set_xlim(0, T)
+        ax.legend(loc="best", fontsize=8.5)
     step(axs[0, 0], r.q_tri, "Q(t) – triage queue", "patients waiting", "#c0392b")
     step(axs[0, 1], r.q_room, "Q(t) – room (holding) queue", "patients waiting", "#d35400")
-    step(axs[1, 0], r.b_tri, "B(t) – triage nurse (1 = busy)", "busy servers", "#1f77b4")
-    axs[1, 0].set_yticks([0, 1])
-    step(axs[1, 1], r.b_room, f"B(t) – treatment rooms (busy rooms of {r.p.n_rooms})", "busy rooms", "#2e8b57")
-    axs[1, 1].axhline(r.p.n_rooms, color="gray", ls=":", lw=1)
+    step(axs[1, 0], r.b_tri, "B(t) – triage nurse utilization (1 = busy)", "utilization / busy", "#1f77b4", avg_label="time-avg util")
+    axs[1, 0].set_yticks([0, 0.5, 1.0]); axs[1, 0].set_ylim(-0.05, 1.12)
+    step(axs[1, 1], r.b_room, f"B(t)/c – treatment rooms (of {r.p.n_rooms}, utilization)", "fraction busy (B(t)/c)", "#2e8b57",
+         scale=r.p.n_rooms, avg_label="time-avg util")
+    axs[1, 1].set_ylim(-0.05, 1.12); axs[1, 1].axhline(1.0, color="gray", ls=":", lw=1)
     step(axs[2, 0], r.n_sys, "N(t) – patients in system", "patients", "#6c3483")
     d = r.df.dropna(subset=["depart"]).copy(); d["tis"] = d["depart"] - d["arrive"]
     for s, c in zip(range(3), ("#2e8b57", "#e69f00", "#c0392b")):
@@ -557,7 +589,8 @@ def assign_rooms(df, n_rooms):
         else:         room[i] = free.pop(0)
     return room
 
-def animate_er(run, t_end=240.0, step=2.0, fname="er_animation.gif", fps=10):
+def animate_er(run, t_end=240.0, step=2.0, fname=None, fps=10):
+    if fname is None: fname = fig_path("er_animation.gif")
     df, p = run.df, run.p
     inf = np.inf
     A  = df.arrive.to_numpy(); TS = df.tri_start.fillna(inf).to_numpy(); TE = df.tri_end.fillna(inf).to_numpy()
