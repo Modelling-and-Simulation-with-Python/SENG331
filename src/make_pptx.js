@@ -72,8 +72,8 @@ s.addNotes("We checked the load first: nurse rho = 4/3 > 1, so we use a terminat
 
 // ---- 3 event graph
 s = pres.addSlide({ masterName: "CONTENT" });
-s.addText("Six events, two conditional loops", { placeholder: "title" });
-s.addImage({ path: IMG + "event_graph.png", x: 0.9, y: 1.7, w: 11.5, h: 5.06, altText: "Event graph: Run, Arrive, Start Triage, End Triage, Start Treatment, End Treatment" });
+s.addText("Seven events, two conditional loops", { placeholder: "title" });
+s.addImage({ path: IMG + "event_graph.png", x: 0.9, y: 1.7, w: 11.5, h: 5.06, altText: "Event graph: Run, Arrive, Start Triage, End Triage, Start Treatment, End Treatment, End" });
 s.addNotes("Dashed arrows are conditional edges. End Triage and End Treatment start the next patient from the queue with zero delay.\nKesikli oklar koşullu kenar.");
 
 // ---- 4 model

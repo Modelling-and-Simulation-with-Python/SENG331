@@ -77,7 +77,7 @@ md(r'''
 * `Qr` = oda bekleme kuyruğundaki hasta sayısı, `Rf` = boş oda sayısı (`Bo = n_rooms − Rf` meşgul oda)
 * `N` = sistemdeki toplam hasta sayısı
 
-**Olaylar / Events:** `Run` (başlangıç), `Arrive`, `StartTriage`, `EndTriage`, `StartTreatment`, `EndTreatment` (+ `t = 480`'de simülasyon biter).
+**Olaylar / Events:** `Run` (başlangıç), `Arrive`, `StartTriage`, `EndTriage`, `StartTreatment`, `EndTreatment`, `End` (`t = 480`'de simülasyon sonu).
 
 **Kenarlar / Edges** (kenar etiketi = gecikme; kesikli çizgi = koşullu kenar, `[ ]` içinde koşul)
 
@@ -374,7 +374,7 @@ def plot_run(r, fname=None):
     step(axs[0, 1], r.q_room, "Q(t) – room (holding) queue", "patients waiting", "#d35400")
     step(axs[1, 0], r.b_tri, "B(t) – triage nurse utilization (1 = busy)", "utilization / busy", "#1f77b4", avg_label="time-avg util")
     axs[1, 0].set_yticks([0, 0.5, 1.0]); axs[1, 0].set_ylim(-0.05, 1.12)
-    step(axs[1, 1], r.b_room, f"B(t) – treatment rooms (of {r.p.n_rooms}, utilization)", "fraction busy (B(t)/c)", "#2e8b57",
+    step(axs[1, 1], r.b_room, f"B(t)/c – treatment rooms (of {r.p.n_rooms}, utilization)", "fraction busy (B(t)/c)", "#2e8b57",
          scale=r.p.n_rooms, avg_label="time-avg util")
     axs[1, 1].set_ylim(-0.05, 1.12); axs[1, 1].axhline(1.0, color="gray", ls=":", lw=1)
     step(axs[2, 0], r.n_sys, "N(t) – patients in system", "patients", "#6c3483")
