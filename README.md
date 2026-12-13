@@ -2,7 +2,7 @@
 
 Term project (Project 1): discrete-event simulation with SimPy.
 
-**Group:** [Member 1 – No], [Member 2 – No], [Member 3 – No]
+**Group:** Yusuf Buğra Yaman (260201312), Zeynep Sude Develi (230204049), Ahmet Talha Akyol (230201006)
 
 ## Contents
 | Path | What it is |
