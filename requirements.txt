@@ -1,0 +1,12 @@
+# Python packages for running the notebooks (python -m pip install -r requirements.txt)
+simpy>=4.0
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+matplotlib>=3.7
+pillow>=9.0          # GIF animations (matplotlib PillowWriter)
+ipywidgets>=8.0      # control panel in the v2 notebook
+jupyterlab>=4.0
+# only needed to regenerate the notebooks from src/
+nbformat>=5.7
+nbconvert>=7.0
