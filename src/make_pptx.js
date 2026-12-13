@@ -1,7 +1,7 @@
+const path = require("path");
 const pptxgen = require("pptxgenjs");
-const { applyTheme } = require("/root/.claude/skills/synced/8248b466-4ee1-444f-828c-84a8a918b01a_3833c42e-033c-488c-8ee7-c776a8531d17/pptx/scripts/apply_theme.js");
-const OUT = "/home/claude/out/ER_Simulation_Presentation.pptx";
-const IMG = "/home/claude/out/";
+const OUT = path.join(__dirname, "..", "slides", "ER_Simulation_Presentation.pptx");
+const IMG = path.join(__dirname, "..", "figures") + path.sep;
 
 const THEME = {
   name: "ER Simulation",
@@ -16,7 +16,14 @@ const pres = new pptxgen();
 pres.layout = "LAYOUT_WIDE"; // 13.33 x 7.5
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
 pres.title = "SENG 331 – ER Simulation";
-const C = pres.SchemeColor;
+const C = {
+  text1: THEME.colors.dk1,
+  background1: THEME.colors.lt1,
+  accent1: THEME.colors.accent1,
+  accent2: THEME.colors.accent2,
+  accent3: THEME.colors.accent3,
+  accent4: THEME.colors.accent4,
+};
 
 pres.defineSlideMaster({
   title: "COVER", background: { color: C.text1 },
@@ -162,6 +169,5 @@ s.addNotes("Second-nurse result is in the v2 notebook: 2 nurses, 10 beds, 10 doc
 
 (async () => {
   await pres.writeFile({ fileName: OUT });
-  await applyTheme(OUT, THEME);
-  console.log("ok");
+  console.log("ok:", OUT);
 })();

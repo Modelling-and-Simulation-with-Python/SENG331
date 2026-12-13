@@ -48,7 +48,7 @@ md(r'''
 ''')
 
 code(r'''
-import math, io
+import math, io, os
 import numpy as np, pandas as pd, simpy
 import matplotlib.pyplot as plt
 from matplotlib.patches import Circle, FancyArrowPatch, Rectangle
@@ -60,9 +60,15 @@ import ipywidgets as W
 
 plt.rcParams.update({"figure.dpi": 105, "axes.grid": True, "grid.alpha": .3})
 
-def draw_event_graph_v2(path="event_graph_v2.png"):
-    fig, ax = plt.subplots(figsize=(18, 7.4))
-    ax.set_xlim(-2.4, 19.8); ax.set_ylim(-5.0, 3.6); ax.axis("off"); ax.grid(False)
+def fig_path(name):
+    """Save into ../figures when running from notebooks/, otherwise current directory."""
+    d = os.path.join("..", "figures")
+    return os.path.join(d, name) if os.path.isdir(d) else name
+
+def draw_event_graph_v2(path=None):
+    if path is None: path = fig_path("event_graph_v2.png")
+    fig, ax = plt.subplots(figsize=(18, 7.6))
+    ax.set_xlim(-2.4, 19.8); ax.set_ylim(-5.2, 3.6); ax.axis("off"); ax.grid(False)
     X = dict(Run=-1.0, Arrive=2.2, StartTriage=5.4, EndTriage=8.6, AssignBed=11.8, StartTreatment=15.0, EndTreatment=18.2)
     lab = dict(Run="Run", Arrive="Arrive", StartTriage="Start\nTriage", EndTriage="End\nTriage",
                AssignBed="Assign\nBed", StartTreatment="Start\nTreatment", EndTreatment="End\nTreatment")
@@ -70,6 +76,12 @@ def draw_event_graph_v2(path="event_graph_v2.png"):
     for k, x in X.items():
         ax.add_patch(Circle((x, 0), R, fc="#e8f1fb", ec="#1f4e79", lw=1.8, zorder=3))
         ax.text(x, 0, lab[k], ha="center", va="center", fontsize=9, weight="bold", zorder=4)
+    # End event node
+    ax.add_patch(Circle((X["Run"], -2.4), 0.66, fc="#fdecea", ec="#b3361b", lw=1.8, zorder=3))
+    ax.text(X["Run"], -2.4, "End", ha="center", va="center", fontsize=9, weight="bold", zorder=4)
+    ax.add_patch(FancyArrowPatch((X["Run"], -R), (X["Run"], -2.4 + 0.66), arrowstyle="-|>",
+                                 mutation_scale=16, lw=1.6, color="#222", zorder=2))
+    ax.text(X["Run"] + 0.18, -1.26, "horizon", ha="left", va="center", fontsize=8.5)
     mid = lambda a, b: (X[a] + X[b]) / 2
 
     def fwd(a, b, dashed=False):
@@ -96,10 +108,10 @@ def draw_event_graph_v2(path="event_graph_v2.png"):
     back(X["EndTriage"] - 0.35, X["StartTriage"] + 0.35, -0.65, -0.55)
     ax.text(mid("StartTriage", "EndTriage"), -2.0, "0   [Qn > 0]", ha="center", fontsize=8.3, style="italic")
     back(X["EndTreatment"] - 0.35, X["StartTreatment"] + 0.35, -0.65, -0.55)
-    ax.text(mid("StartTreatment", "EndTreatment"), -1.9, "0   [Qd > 0]", ha="center", fontsize=8.3, style="italic",
+    ax.text(mid("StartTreatment", "EndTreatment"), -1.9, "0   [Qd > 0]  (p=1)", ha="center", fontsize=8.3, style="italic",
             bbox=dict(fc="white", ec="none", pad=1))
     back(X["EndTreatment"] + 0.3, X["AssignBed"] + 0.3, -0.55, -0.9)
-    ax.text(X["StartTreatment"], -3.75, "0   [Qb > 0]", ha="center", fontsize=8.3, style="italic")
+    ax.text(X["StartTreatment"], -3.75, "0   [Qb > 0]  (p=2)", ha="center", fontsize=8.3, style="italic")
     # state changes
     sc = {"Arrive": ("Qn ← Qn+1\nN ← N+1", -1.45),
           "StartTriage": ("Qn ← Qn−1\nNf ← Nf−1", 1.05),
@@ -110,11 +122,11 @@ def draw_event_graph_v2(path="event_graph_v2.png"):
     for k, (txt, y) in sc.items():
         ax.text(X[k], y, txt, ha="center", va="bottom" if y > 0 else "top", fontsize=8.2,
                 bbox=dict(boxstyle="round,pad=0.25", fc="#fff8e1", ec="#c9a227", lw=.8))
-    ax.text(-2.3, -4.45,
-            "Solid: unconditional edge · Dashed: conditional edge [condition] · Label: delay.   "
-            "Nf: free nurses · Bf: free beds · Df: free doctors · Qn / Qb / Qd: triage / bed / doctor queues · N: patients in system.\n"
-            "Run initial state: Qn = Qb = Qd = N = 0, Nf = n_nurses, Bf = n_beds, Df = n_doctors.   Simulation ends at t = horizon.",
-            fontsize=9, va="top")
+    ax.text(-2.3, -4.55,
+            "Solid: unconditional edge · Dashed: conditional edge [condition] · Label: delay · (p=1,2): edge execution priority on tie.\n"
+            "Nf: free nurses · Bf: free beds · Df: free doctors · Qn / Qb / Qd: triage / bed / doctor queues · N: patients in system · End: stops at t = horizon.\n"
+            "Run initial state: Qn = Qb = Qd = N = 0, Nf = n_nurses, Bf = n_beds, Df = n_doctors.",
+            fontsize=8.8, va="top")
     ax.set_title("Event Graph v2 – ER with separate beds and doctors", fontsize=13, weight="bold")
     fig.savefig(path, dpi=140, bbox_inches="tight"); plt.show()
 
@@ -147,9 +159,20 @@ BASE = Params()
 
 class StepMonitor:
     def __init__(self, env, init=0): self.env, self.t, self.v = env, [0.0], [init]
-    def add(self, d): self.t.append(self.env.now); self.v.append(self.v[-1] + d)
+    def add(self, d):
+        now = self.env.now
+        if self.t[-1] == now: self.v[-1] += d
+        else: self.t.append(now); self.v.append(self.v[-1] + d)
     def time_average(self, T):
-        t = np.array(self.t + [T]); v = np.array(self.v, float); return float(np.sum(v * np.diff(t)) / T)
+        t = np.array(self.t + [T], float); v = np.array(self.v, float); return float(np.sum(v * np.diff(t)) / T)
+    def cumulative_average(self, T, scale=1.0, n_grid=400):
+        t = np.array(self.t + [T], float); v = np.array(self.v, float) / scale
+        area = np.concatenate(([0.0], np.cumsum(v * np.diff(t))))
+        grid = np.union1d(t, np.linspace(0.0, T, n_grid))
+        a_grid = np.interp(grid, t, area)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            avg = np.where(grid > 0, a_grid / grid, v[0])
+        return grid, avg
     def maximum(self): return max(self.v)
 
 class Run: pass
@@ -311,8 +334,12 @@ code(r'''
 def plot_run2(r, fname=None):
     T = r.p.horizon; p = r.p
     fig, axs = plt.subplots(3, 2, figsize=(13, 9))
-    def step(ax, mon, title, ylabel, color, ylim=None):
-        ax.step(mon.t + [T], mon.v + [mon.v[-1]], where="post", color=color, lw=1.3)
+    def step(ax, mon, title, ylabel, color, show_avg=True):
+        ax.step(mon.t + [T], mon.v + [mon.v[-1]], where="post", color=color, lw=1.3, label="instantaneous")
+        if show_avg:
+            gt, ga = mon.cumulative_average(T)
+            ax.plot(gt, ga, color="#1f2a30", ls="--", lw=1.2, label=f"running avg ({ga[-1]:.2f})")
+            ax.legend(loc="best", fontsize=8)
         ax.set_title(title); ax.set_xlabel("time (min)"); ax.set_ylabel(ylabel); ax.set_xlim(0, T)
     step(axs[0, 0], r.q_tri, "Q(t) – triage queue", "patients", "#c0392b")
     step(axs[0, 1], r.q_bed, "Q(t) – bed queue", "patients", "#d35400")
@@ -320,11 +347,11 @@ def plot_run2(r, fname=None):
     step(axs[1, 1], r.n_sys, "N(t) – patients in system", "patients", "#6c3483")
     step(axs[2, 0], r.b_tri, f"B(t) – triage nurses busy (of {p.n_nurses})", "busy nurses", "#1f77b4")
     axs[2, 0].axhline(p.n_nurses, color="gray", ls=":", lw=1)
-    step(axs[2, 1], r.b_bed, f"B(t) – beds occupied (of {p.n_beds}) and doctors treating (of {p.n_doctors})", "count", "#2e8b57")
+    step(axs[2, 1], r.b_bed, f"B(t) – beds occupied (of {p.n_beds}) and doctors treating (of {p.n_doctors})", "count", "#2e8b57", show_avg=False)
     axs[2, 1].step(r.b_doc.t + [T], r.b_doc.v + [r.b_doc.v[-1]], where="post", color="#e67e22", lw=1.3, label="doctors treating")
     axs[2, 1].lines[0].set_label("beds occupied")
     axs[2, 1].axhline(p.n_beds, color="#2e8b57", ls=":", lw=1); axs[2, 1].axhline(p.n_doctors, color="#e67e22", ls=":", lw=1)
-    axs[2, 1].legend(loc="lower right")
+    axs[2, 1].legend(loc="lower right", fontsize=8)
     for a in axs.ravel(): a.title.set_fontsize(9.5)
     fig.tight_layout()
     if fname: fig.savefig(fname, dpi=120)
@@ -358,7 +385,8 @@ def _assign(df, start_col, end_col, n):
         else: slot[i] = free.pop(0)
     return slot
 
-def animate2(run, t_end=240.0, step=2.0, fps=10, fname="er_animation_v2.gif"):
+def animate2(run, t_end=240.0, step=2.0, fps=10, fname=None):
+    if fname is None: fname = fig_path("er_animation_v2.gif")
     df, p = run.df, run.p; inf = np.inf
     g = lambda c: df[c].fillna(inf).to_numpy()
     A, TS, TE, BS, RS, D, S = g("arrive"), g("tri_start"), g("tri_end"), g("bed_start"), g("trt_start"), g("depart"), df.sev.to_numpy()
@@ -545,7 +573,7 @@ for ax, nn in zip(axs, (1, 2)):
                     color="white" if Z[i, j] > Z.max() * .6 else "black")
     fig.colorbar(im, ax=ax, fraction=0.046)
 fig.suptitle(f"Mean over {NH} replications, mean interarrival 3 min, horizon 480 min", fontsize=10)
-fig.tight_layout(); fig.savefig("heatmap_beds_doctors.png", dpi=120); plt.show()
+fig.tight_layout(); fig.savefig(fig_path("heatmap_beds_doctors.png"), dpi=120); plt.show()
 ''')
 
 md(r'''
